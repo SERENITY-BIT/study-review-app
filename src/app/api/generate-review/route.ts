@@ -1,8 +1,13 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+﻿import { rateLimit } from "@/lib/rate-limit";
+import { NextRequest, NextResponse } from "next/server";
 import { getChaptersForSubject } from "@/lib/subjects-data";
 
 export async function POST(req: NextRequest) {
   try {
+  // Rate limit: 5/min per IP (expensive: 30 questions)
+  const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown";
+  const { ok, remaining } = rateLimit(ip, "generate-review", { windowMs: 60000, max: 5 });
+  if (!ok) return NextResponse.json({ error: "请求太频繁，请稍后再试" }, { status: 429, headers: { "X-RateLimit-Remaining": "0" } });
     const { subjectName, grade, subjectId } = await req.json();
     const chapters = getChaptersForSubject(subjectId || "");
     const unitNames = chapters.map((c) => c.title).join("、");

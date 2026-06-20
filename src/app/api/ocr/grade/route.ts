@@ -1,8 +1,13 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+﻿import { rateLimit } from "@/lib/rate-limit";
+import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
   try {
+  // Rate limit: 20/min per IP
+  const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown";
+  const { ok, remaining } = rateLimit(ip, "ocr-grade", { windowMs: 60000, max: 20 });
+  if (!ok) return NextResponse.json({ error: "请求太频繁，请稍后再试" }, { status: 429, headers: { "X-RateLimit-Remaining": "0" } });
     const { imageUrl, chapterId, subjectName, grade, chapterTitle } = await req.json();
     if (!imageUrl || !chapterId) {
       return NextResponse.json({ error: "Missing imageUrl or chapterId" }, { status: 400 });

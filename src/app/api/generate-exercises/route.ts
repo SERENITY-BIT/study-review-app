@@ -1,9 +1,14 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+﻿import { rateLimit } from "@/lib/rate-limit";
+import { NextRequest, NextResponse } from "next/server";
 import { generateExercises } from "@/lib/deepseek";
 import { supabase } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
   try {
+  // Rate limit: 15/min per IP
+  const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown";
+  const { ok, remaining } = rateLimit(ip, "generate-exercises", { windowMs: 60000, max: 15 });
+  if (!ok) return NextResponse.json({ error: "请求太频繁，请稍后再试" }, { status: 429, headers: { "X-RateLimit-Remaining": "0" } });
     const { chapterTitle, subjectName, grade, chapterId, sectionTitle } = await req.json();
     if (!chapterTitle || !chapterId) {
       return NextResponse.json({ error: "Missing fields" }, { status: 400 });
